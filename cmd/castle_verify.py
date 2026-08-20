@@ -23,9 +23,7 @@ def parse_args():
                               "Falls back to HTTP(S)_PROXY env when empty.")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("--api-key", default="", help="Optional Castle API key")
-    parser.add_argument("--version", type=int, default=149, help="Browser version")
-    parser.add_argument("--no-transaction", action="store_true", help="Disable X-Client-Transaction-Id")
-    parser.add_argument("--disableutils", action="store_true", help="Drop x-client-transaction-id")
+    parser.add_argument("--version", type=int, default=151, help="Browser version")
     parser.add_argument("--user-agent", default="", help="Override navigator.userAgent (sec-ch-ua derived from this)")
     parser.add_argument("--country", default="us",
                          help="ISO 3166-1 alpha-2 country (rewrites proxy -country-XX + Castle payload)")
@@ -64,10 +62,8 @@ def run() -> int:
     log = setup_logger(args.debug)
 
     pc = resolve_proxy(args.proxy, log)
-    enable_tx = not args.no_transaction and not args.disableutils
 
     log.info("Starting login flow", country=args.country.upper())
-    log.info("Settings", transaction_id=enable_tx, disableutils=args.disableutils)
 
     http_client = Client.new(HttpOptions(
         proxy=pc, timeout=30.0, browser_mode=args.browser_mode,
@@ -88,8 +84,7 @@ def run() -> int:
     log.info("Castle backend", castle_base_url=endpoints.CASTLE_BASE_URL)
 
     orch = Orchestrator(http_client, FlowOptions(
-        castle_api_key=api_key, enable_client_transaction=enable_tx,
-        disable_utils=args.disableutils, country=args.country, logger=log,
+        castle_api_key=api_key, country=args.country, logger=log,
     ))
 
     try:

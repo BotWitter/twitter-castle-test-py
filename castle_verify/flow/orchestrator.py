@@ -12,15 +12,11 @@ from castle_verify.config import headers as hdrs
 from castle_verify.flow.networkerr import is_edge_block, is_network_error
 from castle_verify.httpclient.client import extract_guest_token
 from castle_verify.jetfuel.decoder import parse_response
-from castle_verify.transaction.parsers import get_ondemand_file_url
-from castle_verify.transaction.transaction import ClientTransaction
 
 
 @dataclass
 class Options:
     castle_api_key: str = ""
-    enable_client_transaction: bool = False
-    disable_utils: bool = False
     castle_token_override: str = ""
     cuid_override: str = ""
     country: str = "US"
@@ -37,8 +33,6 @@ class Orchestrator:
         self.http = http_client
         self.castle_api_key = opts.castle_api_key
         self.logger = opts.logger or structlog.get_logger()
-        self.enable_client_transaction = opts.enable_client_transaction and not opts.disable_utils
-        self.disable_utils = opts.disable_utils
         self.castle_token_override = opts.castle_token_override
         self.cuid_override = opts.cuid_override
         self.country = opts.country
@@ -56,7 +50,6 @@ class Orchestrator:
         self.guest_token = ""
         self.session_token = ""
         self.next_action = ""
-        self._client_transaction: ClientTransaction | None = None
         self._infra_error = False
         self._rate_limited = False
 
@@ -102,42 +95,6 @@ class Orchestrator:
             return False
         self.logger.info("OK Guest ID", guest_id=self.guest_id)
         self.logger.info("OK Guest Token", guest_token=_truncate(self.guest_token, 20))
-
-        if not self.enable_client_transaction:
-            return True
-
-        self.logger.info("Fetching x.com home page for transaction-id")
-        home_headers = hdrs.navigation_headers(
-            self.http.browser_info, "same-origin", "https://x.com/i/flow/login", False
-        )
-        try:
-            _, home_body = self.http.get(endpoints.HOME_URL, home_headers)
-        except Exception as exc:
-            self.logger.error("home page fetch failed", error=str(exc))
-            return self._record_err(exc)
-
-        try:
-            od_url = get_ondemand_file_url(home_body.decode("utf-8", errors="ignore"))
-        except Exception as exc:
-            self.logger.error("get ondemand url", error=str(exc))
-            return False
-
-        self.logger.info("Fetching ondemand.s file", url=od_url)
-        script_headers = hdrs.script_headers(self.http.browser_info, "cross-site", "")
-        try:
-            _, od_body = self.http.get(od_url, script_headers)
-        except Exception as exc:
-            self.logger.error("ondemand fetch failed", error=str(exc))
-            return self._record_err(exc)
-
-        try:
-            self._client_transaction = ClientTransaction.new(
-                home_body, od_body.decode("utf-8", errors="ignore")
-            )
-        except Exception as exc:
-            self.logger.error("init ClientTransaction", error=str(exc))
-            return False
-        self.logger.info("OK ClientTransaction initialized")
         return True
 
     def step1_5_fetch_castle_token(self) -> bool:
@@ -167,7 +124,6 @@ class Orchestrator:
 
         landing_headers = hdrs.jfapi_headers(
             self.http.browser_info, "GET", self.guest_token,
-            self._transaction_id("GET", "/onboarding/web/landing"),
             self.timezone, "https://x.com/",
         )
         try:
@@ -186,7 +142,6 @@ class Orchestrator:
 
         passkey_headers = hdrs.jfapi_headers(
             self.http.browser_info, "GET", self.guest_token,
-            self._transaction_id("GET", "/onboarding/web/remotes/passkey_one_fa"),
             self.timezone, "https://x.com/",
         )
         try:
@@ -220,7 +175,6 @@ class Orchestrator:
 
         headers = hdrs.jfapi_headers(
             self.http.browser_info, "POST", self.guest_token,
-            self._transaction_id("POST", "/onboarding/web/actions/begin_login"),
             self.timezone, "https://x.com/",
         )
 
@@ -280,12 +234,3 @@ class Orchestrator:
             return False, code
         self.logger.info("OK Login flow completed")
         return True, code
-
-    def _transaction_id(self, method: str, path: str) -> str:
-        if self._client_transaction is None:
-            return ""
-        try:
-            return self._client_transaction.generate(method, path)
-        except Exception as exc:
-            self.logger.warning("transaction id generate", error=str(exc))
-            return ""

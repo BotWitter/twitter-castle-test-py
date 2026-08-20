@@ -15,19 +15,31 @@ _SAFARI_RE = re.compile(r"^safari(\d+)")
 
 # Known-good as of curl_cffi 0.7-0.9 — used only if runtime introspection of
 # curl_cffi's BrowserType enum fails (e.g. an API shape change across versions).
-_FALLBACK_CHROME = [(120, "chrome120"), (124, "chrome124"), (131, "chrome131")]
+_FALLBACK_CHROME = [(120, "chrome120"), (124, "chrome124"), (131, "chrome131"),
+                    (136, "chrome136"), (146, "chrome146")]
 _FALLBACK_EDGE = [(99, "edge99"), (101, "edge101")]
 _FALLBACK_SAFARI = [(17, "safari17_0"), (18, "safari18_0")]
 
 
-def _enum_targets(pattern) -> list:
+def _enum_target_names() -> list:
+    # curl_cffi >= 0.7 exposes targets as a typing.Literal; older versions kept
+    # a BrowserType enum in curl_cffi.const.
+    try:
+        import typing
+        from curl_cffi.requests.impersonate import BrowserTypeLiteral
+        return list(typing.get_args(BrowserTypeLiteral))
+    except Exception:
+        pass
     try:
         from curl_cffi.const import BrowserType
-    except ImportError:
+        return [m.value if hasattr(m, "value") else str(m) for m in BrowserType]
+    except Exception:
         return []
+
+
+def _enum_targets(pattern) -> list:
     out = []
-    for member in BrowserType:
-        name = member.value if hasattr(member, "value") else str(member)
+    for name in _enum_target_names():
         m = pattern.match(name)
         if m:
             out.append((int(m.group(1)), name))

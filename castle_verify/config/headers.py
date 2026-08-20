@@ -121,7 +121,7 @@ def script_headers(bi: BrowserInfo, site: str = "", referer: str = "") -> dict:
     return h
 
 
-def jfapi_headers(bi: BrowserInfo, method: str, guest_token: str, transaction_id: str,
+def jfapi_headers(bi: BrowserInfo, method: str, guest_token: str,
                    timezone: str, referer: str) -> dict:
     referer = referer or "https://x.com/"
     timezone = timezone or "Etc/UTC"

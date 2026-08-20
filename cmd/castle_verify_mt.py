@@ -30,9 +30,7 @@ def parse_mt_args():
                          help="Proxy (http://user:pass@host:port, host:port:user:pass, or host:port). "
                               "Falls back to HTTP(S)_PROXY env.")
     parser.add_argument("--debug", action="store_true", help="Debug logging")
-    parser.add_argument("--version", type=int, default=149, help="Browser version")
-    parser.add_argument("--no-transaction", action="store_true", help="Disable X-Client-Transaction-Id")
-    parser.add_argument("--disableutils", action="store_true", help="Drop x-client-transaction-id")
+    parser.add_argument("--version", type=int, default=151, help="Browser version")
     parser.add_argument("--country", default="us", help="ISO 3166-1 alpha-2 country (proxy + Castle payload)")
     parser.add_argument("--browser-mode", default="static", help="static or random")
     parser.add_argument("--browser", default="chrome", help="Browser type")
@@ -113,10 +111,8 @@ def run_one(args, proxy_config: ProxyConfig, log, acct_id: int):
         return False, 0, True
 
     try:
-        enable_tx = not args.no_transaction and not args.disableutils
         orch = Orchestrator(http_client, FlowOptions(
-            castle_api_key=args.api_key, enable_client_transaction=enable_tx,
-            disable_utils=args.disableutils, country=args.country,
+            castle_api_key=args.api_key, country=args.country,
             logger=log.bind(acct=acct_id),
         ))
         success, code = orch.execute(args.username)
@@ -197,7 +193,7 @@ def main():
 
     stats = Stats()
     log.info("Starting multi-thread harness", threads=args.threads, count=args.count,
-              username=args.username, disableutils=args.disableutils)
+              username=args.username)
 
     start = time.time()
     threads = [
