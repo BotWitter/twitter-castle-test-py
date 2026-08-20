@@ -17,9 +17,9 @@ _IOS_SCRIPT_ORDER = [
 _JFAPI_ORDER = [
     "x-jf-client-theme", "authorization", "sec-ch-ua-platform", "accept-language",
     "timezone", "sec-ch-ua", "sec-ch-ua-mobile", "x-twitter-active-user",
-    "x-client-transaction-id", "x-guest-token", "user-agent", "x-jf-v",
-    "content-type", "accept", "accept-encoding", "referer",
-    "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site",
+    "x-twitter-client-language", "x-guest-token", "user-agent", "x-jf-v",
+    "content-type", "accept", "accept-encoding", "cache-control", "pragma",
+    "priority", "origin", "referer", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site",
 ]
 _IOS_API_ORDER = [
     "sec-fetch-dest", "accept-language", "accept-encoding", "sec-fetch-mode",
@@ -123,27 +123,30 @@ def script_headers(bi: BrowserInfo, site: str = "", referer: str = "") -> dict:
 
 def jfapi_headers(bi: BrowserInfo, method: str, guest_token: str, transaction_id: str,
                    timezone: str, referer: str) -> dict:
-    referer = referer or "https://x.com/i/jf/onboarding/web?mode=login"
+    referer = referer or "https://x.com/"
     timezone = timezone or "Etc/UTC"
     h: dict[str, str] = {}
     h["accept"] = "*/*"
     h["accept-language"] = "en"
     h["accept-encoding"] = "gzip, deflate, br, zstd"
     h["authorization"] = f"Bearer {_WEB_BEARER_TOKEN}"
+    h["cache-control"] = "no-cache"
     if method.upper() == "POST":
         h["content-type"] = "application/x-www-form-urlencoded"
+    h["origin"] = "https://x.com"
+    h["pragma"] = "no-cache"
+    h["priority"] = "u=1, i"
     h["referer"] = referer
     h["sec-fetch-dest"] = "empty"
     h["sec-fetch-mode"] = "cors"
-    h["sec-fetch-site"] = "same-origin"
+    h["sec-fetch-site"] = "same-site"
     h["timezone"] = timezone
     h["user-agent"] = bi.user_agent()
     h["x-guest-token"] = guest_token
-    h["x-jf-client-theme"] = "light"
+    h["x-jf-client-theme"] = "dark"
     h["x-jf-v"] = "JP-5"
     h["x-twitter-active-user"] = "yes"
-    if transaction_id:
-        h["x-client-transaction-id"] = transaction_id
+    h["x-twitter-client-language"] = "en"
     if bi.browser_type == "brave":
         h["dnt"] = "1"
         h["sec-gpc"] = "1"

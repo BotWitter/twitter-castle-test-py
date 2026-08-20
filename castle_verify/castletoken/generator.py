@@ -24,9 +24,11 @@ class Generator:
     api_key: str
     country: str
     browser_info: BrowserInfo
+    proxy_url: str = ""
     cached_token: str = ""
     cached_cuid: str = ""
     token_timestamp: float = 0.0
+    timezone: str = ""
     _http: requests.Session = field(default_factory=requests.Session)
 
     def __post_init__(self):
@@ -34,6 +36,21 @@ class Generator:
 
     def has_api_key(self) -> bool:
         return bool(self.api_key)
+
+    def _fetch_public_ip(self) -> str:
+        proxies = None
+        if self.proxy_url:
+            proxies = {"http": self.proxy_url, "https": self.proxy_url}
+        for url in (endpoints.IP_ECHO_URL, endpoints.IP_ECHO_FALLBACK_URL):
+            try:
+                resp = self._http.get(url, proxies=proxies, timeout=10.0)
+                if resp.status_code == 200:
+                    ip = resp.text.strip()
+                    if ip:
+                        return ip
+            except Exception:
+                continue
+        return ""
 
     def cuid(self) -> str:
         return self.cached_cuid
@@ -64,6 +81,9 @@ class Generator:
             "country": cc,
             "sec-ch-ua": self.browser_info.sec_ch_ua(),
         }
+        ip = self._fetch_public_ip()
+        if ip:
+            payload["ip"] = ip
         headers = {"Content-Type": "application/json", "User-Agent": self.browser_info.user_agent()}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -79,6 +99,11 @@ class Generator:
         token = data.get("token", "")
         if not token:
             raise RuntimeError(f"castle returned empty token (status {resp.status_code})")
+
+        resp_headers = data.get("headers") or {}
+        tz = resp_headers.get("timezone", "")
+        if tz:
+            self.timezone = tz
 
         effective_cuid = data.get("cuid") or cuid
         self.cached_token = token

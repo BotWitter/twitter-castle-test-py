@@ -49,6 +49,7 @@ class Orchestrator:
             api_key=opts.castle_api_key,
             country=opts.country,
             browser_info=http_client.browser_info,
+            proxy_url=getattr(http_client, "proxy_url", "") or "",
         )
 
         self.guest_id = ""
@@ -153,6 +154,9 @@ class Orchestrator:
             self.logger.error("Castle generate failed", error=str(exc))
             return self._record_err(exc)
         self.logger.info("OK Castle token", token=_truncate(tok, 50), cuid=self.castle.cuid())
+        if self.castle.timezone:
+            self.timezone = self.castle.timezone
+            self.logger.info("OK Castle timezone", timezone=self.timezone)
         return True
 
     def step2_warmup_onboarding(self) -> bool:
@@ -163,8 +167,8 @@ class Orchestrator:
 
         landing_headers = hdrs.jfapi_headers(
             self.http.browser_info, "GET", self.guest_token,
-            self._transaction_id("GET", "/i/jfapi/onboarding/web/landing"),
-            self.timezone, "https://x.com/i/flow/login",
+            self._transaction_id("GET", "/onboarding/web/landing"),
+            self.timezone, "https://x.com/",
         )
         try:
             resp, body = self.http.get(endpoints.ONBOARDING_LANDING, landing_headers)
@@ -180,24 +184,24 @@ class Orchestrator:
             return False
         self.logger.info("OK landing state", bytes=len(body))
 
-        login_headers = hdrs.jfapi_headers(
+        passkey_headers = hdrs.jfapi_headers(
             self.http.browser_info, "GET", self.guest_token,
-            self._transaction_id("GET", "/i/jfapi/onboarding/web"),
-            self.timezone, "https://x.com/i/flow/login",
+            self._transaction_id("GET", "/onboarding/web/remotes/passkey_one_fa"),
+            self.timezone, "https://x.com/",
         )
         try:
-            resp, body = self.http.get(endpoints.ONBOARDING_LOGIN, login_headers)
+            resp, body = self.http.get(endpoints.ONBOARDING_PASSKEY_ONE_FA, passkey_headers)
         except Exception as exc:
-            self.logger.error("Step 2 login GET", error=str(exc))
+            self.logger.error("Step 2 passkey_one_fa GET", error=str(exc))
             return self._record_err(exc)
         if resp.status_code >= 400:
             if is_edge_block(resp.status_code, body):
-                self.logger.error("Step 2 login edge block", status=resp.status_code)
+                self.logger.error("Step 2 passkey_one_fa edge block", status=resp.status_code)
                 self._infra_error = True
                 return False
-            self.logger.error("Step 2 login bad status", status=resp.status_code)
+            self.logger.error("Step 2 passkey_one_fa bad status", status=resp.status_code)
             return False
-        self.logger.info("OK login state", bytes=len(body))
+        self.logger.info("OK passkey_one_fa state", bytes=len(body))
         return True
 
     def step4_begin_login(self, username: str) -> tuple:
@@ -216,8 +220,8 @@ class Orchestrator:
 
         headers = hdrs.jfapi_headers(
             self.http.browser_info, "POST", self.guest_token,
-            self._transaction_id("POST", "/i/jfapi/onboarding/web/actions/begin_login"),
-            self.timezone, "https://x.com/i/jf/onboarding/web?mode=login",
+            self._transaction_id("POST", "/onboarding/web/actions/begin_login"),
+            self.timezone, "https://x.com/",
         )
 
         try:
